@@ -10,8 +10,9 @@
 #include "buddy.h"
 #include "character.h"
 #include "stats.h"
+#include "species_prefs.h"
 
-const int W = 135, H = 240;  // logical UI canvas — see board_config.h UI_WIDTH/UI_HEIGHT
+const int W = 135, H = 240;  // logical UI canvas — must match board_config.h UI_WIDTH/UI_HEIGHT
 
 // Colors used across multiple UI surfaces
 const uint16_t HOT   = 0xFA20;   // red-orange: warnings, impatience, deny

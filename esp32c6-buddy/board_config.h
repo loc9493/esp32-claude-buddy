@@ -22,7 +22,9 @@
 
 // Rotary encoder — config.py.
 #define PIN_ENC_CLK  1
-#define PIN_ENC_DT   0
+#define PIN_ENC_DT   0    // GPIO0 is a boot-strap pin — verify the encoder's
+                          // idle level doesn't interfere with boot before
+                          // relying on this wiring long-term.
 #define PIN_ENC_SW   2
 
 // Attention indicator — config.py.

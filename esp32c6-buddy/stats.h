@@ -3,7 +3,12 @@
 #include <Preferences.h>
 
 // Header-only with file-static state: include from exactly one translation
-// unit (main.cpp). Including from a second .cpp produces duplicate symbols.
+// unit. Every symbol here is static/inline, so a second includer would NOT
+// get a link error — it would silently get its own independent copy of all
+// this state (Stats, Settings, pet/owner name). Currently only
+// esp32c6-buddy.ino includes this file; keep it that way, or split any new
+// cross-file consumer's needs into a small dedicated header the way
+// species_prefs.h does for speciesIdxLoad/speciesIdxSave.
 
 // Persistent stats backed by NVS. Load once at boot; save sparingly
 // (NVS sectors have ~100K write cycles). We save on significant events
@@ -221,19 +226,6 @@ inline void ownerSet(const char* name) {
 }
 
 inline const char* ownerName() { return _ownerName; }
-
-inline uint8_t speciesIdxLoad() {
-  _prefs.begin("buddy", true);
-  uint8_t v = _prefs.getUChar("species", 0xFF);
-  _prefs.end();
-  return v;
-}
-
-inline void speciesIdxSave(uint8_t idx) {
-  _prefs.begin("buddy", false);
-  _prefs.putUChar("species", idx);
-  _prefs.end();
-}
 
 inline Settings& settings() { return _settings; }
 

@@ -72,6 +72,7 @@ const char* petName();
 void ownerSet(const char* name);
 const char* ownerName();
 #include "stats.h"
+#include "species_prefs.h"  // speciesIdxSave — moved out of stats.h
 
 inline bool xferCommand(JsonDocument& doc) {
   const char* cmd = doc["cmd"];
