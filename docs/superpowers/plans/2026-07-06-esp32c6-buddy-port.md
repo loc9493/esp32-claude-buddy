@@ -3,12 +3,12 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Port `claude-desktop-buddy` (Arduino/C++, M5StickC Plus) to a new
-PlatformIO project targeting a generic ESP32-C6 board driving a bare ST7789
+Arduino sketch targeting a generic ESP32-C6 board driving a bare ST7789
 SPI LCD, with a custom C++ ST7789 driver ported from `st7789py.py`, full
 feature parity with the 7-state buddy system, and hardware substitutions for
 the rotary encoder / NeoPixel / no-backlight board described in `config.py`.
 
-**Architecture:** New project at `esp32c6-buddy/` (sibling of
+**Architecture:** New Arduino sketch at `esp32c6-buddy/` (sibling of
 `claude-desktop-buddy/`). A custom-ported `ST7789` SPI driver talks to the
 physical 240×320 panel; a global `Adafruit_GFX` `GFXcanvas16` (`spr`,
 135×240 — same logical size as the original M5Stick sprite, so none of the
@@ -20,14 +20,55 @@ M5StickC-specific pieces (IMU, AXP192 PMIC, RTC, beeper, two push-buttons)
 are replaced by a rotary-encoder input module and a NeoPixel attention
 indicator, or dropped outright where there's no equivalent hardware.
 
-**Tech Stack:** PlatformIO, Arduino framework for ESP32-C6, Adafruit GFX
-Library (framebuffer + shape/text primitives only — no display driver code
-from it), Adafruit NeoPixel, ArduinoJson, AnimatedGIF, arduino-esp32's
-`BLEDevice.h` (Nordic UART Service).
+**Tech Stack:** arduino-cli with the `esp32:esp32` board core (Espressif's
+official board index), FQBN `esp32:esp32:esp32c6`, Arduino framework,
+Adafruit GFX Library (framebuffer + shape/text primitives only — no display
+driver code from it), Adafruit NeoPixel, ArduinoJson, AnimatedGIF,
+arduino-esp32's `BLEDevice.h` (Nordic UART Service).
+
+## Toolchain note
+
+PlatformIO's `espressif32` platform (checked at versions 6.7.0 and 7.0.1)
+rejects `board = esp32-c6-devkitm-1` for `framework = arduino` in this
+environment ("This board doesn't support arduino framework!") — the
+official PlatformIO Espressif platform has fallen behind on new-chip
+support. **arduino-cli with the `esp32:esp32` core (installed via
+Espressif's official board manager URL,
+`https://espressif.github.io/arduino-esp32/package_esp32_index.json`)
+compiles `esp32:esp32:esp32c6` with the Arduino framework cleanly** — this
+is the toolchain every task in this plan uses. One consequence: **Arduino
+sketch builds do not recurse into subfolders** the way PlatformIO's `src/`
+did, so `esp32c6-buddy/` is a flat directory of `.ino`/`.h`/`.cpp` files
+(the `.ino` file must share its name with the containing folder — hence
+`esp32c6-buddy/esp32c6-buddy.ino`), and there is no `buddies/` subfolder
+(Task 9's species files land flat in `esp32c6-buddy/` too, and none of
+their names collide with other module files).
+
+Setup performed once for this repo (already done; a fresh machine would
+need to repeat it):
+
+```bash
+brew install arduino-cli
+arduino-cli config init
+arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+arduino-cli core update-index
+arduino-cli core install esp32:esp32
+arduino-cli lib install "Adafruit GFX Library" "Adafruit NeoPixel" "AnimatedGIF" "ArduinoJson"
+```
+
+Every task's build-verification step is:
+`arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy` (run from
+`/Users/loc9493/proj/esp32-buddy`). Uploading/flashing and on-device
+observation require a physically attached board — subagents in this
+session do not have one attached; skip `arduino-cli upload -p <PORT>
+--fqbn esp32:esp32:esp32c6 esp32c6-buddy` and any monitor step, note it as
+skipped in the report, and rely on the compile succeeding as the
+verification for that step. On-device behavior gets a real check once the
+board is attached (Task 12's smoke test, run by a human with hardware).
 
 ## Global Constraints
 
-- Board: generic ESP32-C6 dev board (`espressif32` platform, `framework = arduino`).
+- Board: generic ESP32-C6 dev board, `esp32:esp32` core, FQBN `esp32:esp32:esp32c6`, Arduino framework, built via arduino-cli (see Toolchain note above).
 - Panel: ST7789 SPI LCD, physical resolution 240×320 (`config.py`), pins CS=18 DC=9 RST=10 SCK=6 MOSI=7 (SDA_PIN in config.py), no MISO, no backlight GPIO.
 - Input: rotary encoder CLK=1 DT=0 SW=2 (`config.py`). Mapping: rotate (either direction) = "B" event (scroll/deny/confirm), click = "A" event (approve/next-screen), hold-click 600ms = menu.
 - Attention indicator: 1 NeoPixel on pin 8 (`config.py`), replaces the plain GPIO LED.
@@ -39,41 +80,26 @@ from it), Adafruit NeoPixel, ArduinoJson, AnimatedGIF, arduino-esp32's
 
 ---
 
-## Task 1: Project scaffold
+## Task 1: Project scaffold — COMPLETE (done directly during plan execution, not by a dispatched implementer)
+
+This task's original PlatformIO-based design hit the toolchain problem
+described in the Toolchain note above and was redone in place. It is left
+here for reference; do not re-dispatch it. State as committed:
 
 **Files:**
-- Create: `esp32c6-buddy/platformio.ini`
-- Create: `esp32c6-buddy/src/board_config.h`
-- Create: `esp32c6-buddy/src/main.cpp` (placeholder boot sketch, replaced fully in Task 12)
+- Create: `esp32c6-buddy/board_config.h`
+- Create: `esp32c6-buddy/esp32c6-buddy.ino` (placeholder boot sketch, replaced fully in Task 12)
 
 **Interfaces:**
 - Produces: `board_config.h` macros consumed by every later task — `PIN_LCD_SCK`, `PIN_LCD_MOSI`, `PIN_LCD_CS`, `PIN_LCD_DC`, `PIN_LCD_RST`, `PIN_ENC_CLK`, `PIN_ENC_DT`, `PIN_ENC_SW`, `PIN_NEOPIXEL`, `NUM_LEDS`, `LCD_WIDTH`, `LCD_HEIGHT`, `UI_WIDTH`, `UI_HEIGHT`, `UI_X_OFFSET`, `UI_Y_OFFSET`.
 
-- [ ] **Step 1: Create the PlatformIO project structure**
+- [x] **Step 1: Create the sketch directory**
 
 ```bash
-mkdir -p /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src
+mkdir -p /Users/loc9493/proj/esp32-buddy/esp32c6-buddy
 ```
 
-- [ ] **Step 2: Write `platformio.ini`**
-
-```ini
-[env:esp32c6-devkit]
-platform = espressif32
-board = esp32-c6-devkitm-1
-framework = arduino
-monitor_speed = 115200
-board_build.filesystem = littlefs
-build_flags =
-    -DCORE_DEBUG_LEVEL=2
-lib_deps =
-    adafruit/Adafruit GFX Library @ ^1.11.9
-    adafruit/Adafruit NeoPixel @ ^1.12.0
-    bitbank2/AnimatedGIF @ ^2.1.1
-    bblanchon/ArduinoJson @ ^7.0.0
-```
-
-- [ ] **Step 3: Write `src/board_config.h`**
+- [x] **Step 2: Write `board_config.h`**
 
 ```cpp
 #pragma once
@@ -108,7 +134,7 @@ lib_deps =
 #define NUM_LEDS     1
 ```
 
-- [ ] **Step 4: Write a placeholder `src/main.cpp` to prove the build works**
+- [x] **Step 3: Write a placeholder `esp32c6-buddy.ino` to prove the build works**
 
 ```cpp
 #include <Arduino.h>
@@ -124,17 +150,17 @@ void loop() {
 }
 ```
 
-- [ ] **Step 5: Build and flash to confirm the toolchain works**
+- [x] **Step 4: Compile to confirm the toolchain works**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && pio run -e esp32c6-devkit -t upload`
-Expected: build succeeds, upload succeeds, `pio device monitor` shows the boot message repeating context (via the "boot placeholder" line once, then nothing — loop() has no further prints, which is expected).
+Run: `cd /Users/loc9493/proj/esp32-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Expected: compile succeeds (no attached board in this session — upload/monitor is a manual step for whoever has the physical board).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/platformio.ini esp32c6-buddy/src/board_config.h esp32c6-buddy/src/main.cpp
-git commit -m "esp32c6-buddy: project scaffold and board config"
+git add esp32c6-buddy/board_config.h esp32c6-buddy/esp32c6-buddy.ino
+git commit -m "esp32c6-buddy: project scaffold and board config (arduino-cli)"
 ```
 
 ---
@@ -142,15 +168,15 @@ git commit -m "esp32c6-buddy: project scaffold and board config"
 ## Task 2: ST7789 SPI driver (ported from st7789py.py)
 
 **Files:**
-- Create: `esp32c6-buddy/src/st7789.h`
-- Create: `esp32c6-buddy/src/st7789.cpp`
-- Modify: `esp32c6-buddy/src/main.cpp` (temporary bring-up test, replaced fully in Task 12)
+- Create: `esp32c6-buddy/st7789.h`
+- Create: `esp32c6-buddy/st7789.cpp`
+- Modify: `esp32c6-buddy/esp32c6-buddy.ino` (temporary bring-up test, replaced fully in Task 12)
 
 **Interfaces:**
 - Consumes: `board_config.h` pin macros (Task 1).
 - Produces: `class ST7789` with `ST7789(SPIClass&, int8_t cs, int8_t dc, int8_t rst, int16_t width, int16_t height, int16_t xstart, int16_t ystart)`, `void init()`, `void fillRect(int16_t,int16_t,int16_t,int16_t,uint16_t)`, `void pixel(int16_t,int16_t,uint16_t)`, `void blitBuffer(const uint16_t* buffer, int16_t x, int16_t y, int16_t w, int16_t h)`, `int16_t width()`, `int16_t height()`. Consumed directly by Task 3 (`display.cpp`).
 
-- [ ] **Step 1: Write `src/st7789.h`**
+- [ ] **Step 1: Write `st7789.h`**
 
 ```cpp
 #pragma once
@@ -198,7 +224,7 @@ private:
 };
 ```
 
-- [ ] **Step 2: Write `src/st7789.cpp`**
+- [ ] **Step 2: Write `st7789.cpp`**
 
 ```cpp
 #include "st7789.h"
@@ -364,7 +390,7 @@ void ST7789::blitBuffer(const uint16_t* buffer, int16_t x, int16_t y, int16_t w,
 }
 ```
 
-- [ ] **Step 3: Wire up a bring-up test in `src/main.cpp`**
+- [ ] **Step 3: Wire up a bring-up test in `esp32c6-buddy.ino`**
 
 ```cpp
 #include <Arduino.h>
@@ -392,7 +418,7 @@ void loop() {
 
 - [ ] **Step 4: Flash and visually verify**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && pio run -e esp32c6-devkit -t upload`
+Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: the panel cycles red → green → blue → white, filling the whole
 screen each time, no torn/offset rows. **If red and blue appear swapped**,
 the panel is RGB-ordered, not BGR — edit `setMemAccessMode()` in
@@ -402,7 +428,7 @@ the panel is RGB-ordered, not BGR — edit `setMemAccessMode()` in
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/st7789.h esp32c6-buddy/src/st7789.cpp esp32c6-buddy/src/main.cpp
+git add esp32c6-buddy/st7789.h esp32c6-buddy/st7789.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: port ST7789 SPI driver from st7789py.py"
 ```
 
@@ -411,15 +437,15 @@ git commit -m "esp32c6-buddy: port ST7789 SPI driver from st7789py.py"
 ## Task 3: GFXcanvas16 framebuffer + display integration
 
 **Files:**
-- Create: `esp32c6-buddy/src/display.h`
-- Create: `esp32c6-buddy/src/display.cpp`
-- Modify: `esp32c6-buddy/src/main.cpp` (bring-up test, replaced fully in Task 12)
+- Create: `esp32c6-buddy/display.h`
+- Create: `esp32c6-buddy/display.cpp`
+- Modify: `esp32c6-buddy/esp32c6-buddy.ino` (bring-up test, replaced fully in Task 12)
 
 **Interfaces:**
 - Consumes: `ST7789` (Task 2), `board_config.h` macros.
 - Produces: `extern GFXcanvas16 spr;` (the shared 135×240 UI framebuffer every later task draws into — same variable name as the original's `TFT_eSprite spr` for a minimal diff against ported files), `void displayInit()`, `void displayPush()`.
 
-- [ ] **Step 1: Write `src/display.h`**
+- [ ] **Step 1: Write `display.h`**
 
 ```cpp
 #pragma once
@@ -435,7 +461,7 @@ void displayInit();  // SPI + ST7789 init
 void displayPush();  // blit spr's buffer to the panel, centered
 ```
 
-- [ ] **Step 2: Write `src/display.cpp`**
+- [ ] **Step 2: Write `display.cpp`**
 
 ```cpp
 #include "display.h"
@@ -456,7 +482,7 @@ void displayPush() {
 }
 ```
 
-- [ ] **Step 3: Bring-up test in `src/main.cpp`**
+- [ ] **Step 3: Bring-up test in `esp32c6-buddy.ino`**
 
 ```cpp
 #include <Arduino.h>
@@ -485,7 +511,7 @@ void loop() { delay(1000); }
 
 - [ ] **Step 4: Flash and visually verify**
 
-Run: `pio run -e esp32c6-devkit -t upload`
+Run: `arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: a white border rect, green circle, red triangle, and the text
 "Hello ESP32-C6!" appear inside a 135×240 region **centered** on the
 240×320 panel (visible black margin around it), not stretched or clipped.
@@ -494,7 +520,7 @@ Expected: a white border rect, green circle, red triangle, and the text
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/display.h esp32c6-buddy/src/display.cpp esp32c6-buddy/src/main.cpp
+git add esp32c6-buddy/display.h esp32c6-buddy/display.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: GFXcanvas16 framebuffer centered on physical panel"
 ```
 
@@ -503,15 +529,15 @@ git commit -m "esp32c6-buddy: GFXcanvas16 framebuffer centered on physical panel
 ## Task 4: Rotary encoder driver
 
 **Files:**
-- Create: `esp32c6-buddy/src/encoder.h`
-- Create: `esp32c6-buddy/src/encoder.cpp`
-- Modify: `esp32c6-buddy/src/main.cpp` (bring-up test, replaced fully in Task 12)
+- Create: `esp32c6-buddy/encoder.h`
+- Create: `esp32c6-buddy/encoder.cpp`
+- Modify: `esp32c6-buddy/esp32c6-buddy.ino` (bring-up test, replaced fully in Task 12)
 
 **Interfaces:**
 - Consumes: `board_config.h` (`PIN_ENC_CLK`, `PIN_ENC_DT`, `PIN_ENC_SW`).
 - Produces: `void encoderInit()`, `void encoderTick()` (call once per `loop()` iteration), `int8_t encoderReadDelta()` (net detents since last call, positive = one rotation direction, resets to 0 on read — **call exactly once per loop iteration** and store the result in a local, since a second call in the same iteration always returns 0), `bool encoderSwPressed()`, `bool encoderSwWasPressed()`, `bool encoderSwWasReleased()`, `bool encoderSwPressedFor(uint32_t ms)`.
 
-- [ ] **Step 1: Write `src/encoder.h`**
+- [ ] **Step 1: Write `encoder.h`**
 
 ```cpp
 #pragma once
@@ -535,7 +561,7 @@ bool encoderSwWasReleased();
 bool encoderSwPressedFor(uint32_t ms);
 ```
 
-- [ ] **Step 2: Write `src/encoder.cpp`**
+- [ ] **Step 2: Write `encoder.cpp`**
 
 ```cpp
 #include "encoder.h"
@@ -605,7 +631,7 @@ bool encoderSwPressedFor(uint32_t ms) {
 }
 ```
 
-- [ ] **Step 3: Bring-up test in `src/main.cpp`**
+- [ ] **Step 3: Bring-up test in `esp32c6-buddy.ino`**
 
 ```cpp
 #include <Arduino.h>
@@ -631,7 +657,7 @@ void loop() {
 
 - [ ] **Step 4: Flash and verify on the serial monitor**
 
-Run: `pio run -e esp32c6-devkit -t upload && pio device monitor`
+Run: `arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: rotating the encoder one detent clockwise prints `rotate: 1`
 (or `-1` — note whichever direction is positive, it doesn't matter which,
 since the firmware treats all rotation as one undifferentiated "B" event),
@@ -642,7 +668,7 @@ repeatedly while held.
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/encoder.h esp32c6-buddy/src/encoder.cpp esp32c6-buddy/src/main.cpp
+git add esp32c6-buddy/encoder.h esp32c6-buddy/encoder.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: rotary encoder input driver"
 ```
 
@@ -651,15 +677,15 @@ git commit -m "esp32c6-buddy: rotary encoder input driver"
 ## Task 5: NeoPixel attention indicator
 
 **Files:**
-- Create: `esp32c6-buddy/src/attention_led.h`
-- Create: `esp32c6-buddy/src/attention_led.cpp`
-- Modify: `esp32c6-buddy/src/main.cpp` (bring-up test, replaced fully in Task 12)
+- Create: `esp32c6-buddy/attention_led.h`
+- Create: `esp32c6-buddy/attention_led.cpp`
+- Modify: `esp32c6-buddy/esp32c6-buddy.ino` (bring-up test, replaced fully in Task 12)
 
 **Interfaces:**
 - Consumes: `board_config.h` (`PIN_NEOPIXEL`, `NUM_LEDS`).
 - Produces: `void attentionLedInit()`, `void attentionLedSet(bool on)` (solid red when on, off otherwise — replaces the original's plain-GPIO LED pulse).
 
-- [ ] **Step 1: Write `src/attention_led.h`**
+- [ ] **Step 1: Write `attention_led.h`**
 
 ```cpp
 #pragma once
@@ -668,7 +694,7 @@ void attentionLedInit();
 void attentionLedSet(bool on);
 ```
 
-- [ ] **Step 2: Write `src/attention_led.cpp`**
+- [ ] **Step 2: Write `attention_led.cpp`**
 
 ```cpp
 #include "attention_led.h"
@@ -689,7 +715,7 @@ void attentionLedSet(bool on) {
 }
 ```
 
-- [ ] **Step 3: Bring-up test in `src/main.cpp`**
+- [ ] **Step 3: Bring-up test in `esp32c6-buddy.ino`**
 
 ```cpp
 #include <Arduino.h>
@@ -710,14 +736,14 @@ void loop() {
 
 - [ ] **Step 4: Flash and visually verify**
 
-Run: `pio run -e esp32c6-devkit -t upload`
+Run: `arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: the NeoPixel blinks solid red on/off roughly every 400ms.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/attention_led.h esp32c6-buddy/src/attention_led.cpp esp32c6-buddy/src/main.cpp
+git add esp32c6-buddy/attention_led.h esp32c6-buddy/attention_led.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: NeoPixel attention indicator"
 ```
 
@@ -726,25 +752,25 @@ git commit -m "esp32c6-buddy: NeoPixel attention indicator"
 ## Task 6: Port BLE bridge unchanged
 
 **Files:**
-- Create: `esp32c6-buddy/src/ble_bridge.h` (copy of `claude-desktop-buddy/src/ble_bridge.h`)
-- Create: `esp32c6-buddy/src/ble_bridge.cpp` (copy of `claude-desktop-buddy/src/ble_bridge.cpp`)
-- Modify: `esp32c6-buddy/src/main.cpp` (bring-up test, replaced fully in Task 12)
+- Create: `esp32c6-buddy/ble_bridge.h` (copy of `claude-desktop-buddy/src/ble_bridge.h`)
+- Create: `esp32c6-buddy/ble_bridge.cpp` (copy of `claude-desktop-buddy/src/ble_bridge.cpp`)
+- Modify: `esp32c6-buddy/esp32c6-buddy.ino` (bring-up test, replaced fully in Task 12)
 
 **Interfaces:**
 - Produces: `void bleInit(const char* deviceName)`, `bool bleConnected()`, `bool bleSecure()`, `uint32_t blePasskey()`, `void bleClearBonds()`, `size_t bleAvailable()`, `int bleRead()`, `size_t bleWrite(const uint8_t*, size_t)` — used by Task 7 (`data.h`) and Task 12 (`main.cpp`).
 
-`ble_bridge.cpp/h` are already hardware-agnostic (arduino-esp32's `BLEDevice.h`, `BLEServer`, `BLECharacteristic`, `esp_read_mac` — no M5Stick-specific calls). Copy them verbatim; the only risk is whether the arduino-esp32 core version pulled in by `platformio.ini`'s `espressif32` platform supports `BLEDevice.h` on the C6 target (it does on recent arduino-esp32 3.x releases, which is what a fresh `platformio.ini` without a pinned platform version will resolve to).
+`ble_bridge.cpp/h` are already hardware-agnostic (arduino-esp32's `BLEDevice.h`, `BLEServer`, `BLECharacteristic`, `esp_read_mac` — no M5Stick-specific calls). Copy them verbatim; the only risk is whether `BLEDevice.h` is available for the C6 target in the installed `esp32:esp32` core (3.3.10, installed per the Toolchain note) — confirm by compiling in Step 3 below.
 
 - [ ] **Step 1: Copy the files verbatim**
 
 ```bash
 cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/ble_bridge.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/ble_bridge.h
+   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/ble_bridge.h
 cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/ble_bridge.cpp \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/ble_bridge.cpp
+   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/ble_bridge.cpp
 ```
 
-- [ ] **Step 2: Bring-up test in `src/main.cpp`**
+- [ ] **Step 2: Bring-up test in `esp32c6-buddy.ino`**
 
 ```cpp
 #include <Arduino.h>
@@ -776,7 +802,7 @@ void loop() {
 
 - [ ] **Step 3: Build, flash, and verify with a BLE scanner app**
 
-Run: `pio run -e esp32c6-devkit -t upload`
+Run: `arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: build succeeds (confirms `BLEDevice.h` compiles for the C6
 target — if it fails here, the arduino-esp32 core version needs pinning;
 check the espressif32 platform release notes for C6 BLE support). Using
@@ -788,7 +814,7 @@ back on the TX characteristic/notify.
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/ble_bridge.h esp32c6-buddy/src/ble_bridge.cpp esp32c6-buddy/src/main.cpp
+git add esp32c6-buddy/ble_bridge.h esp32c6-buddy/ble_bridge.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: port BLE bridge (Nordic UART) unchanged"
 ```
 
@@ -797,8 +823,8 @@ git commit -m "esp32c6-buddy: port BLE bridge (Nordic UART) unchanged"
 ## Task 7: Port data.h and xfer.h (remove RTC time-sync)
 
 **Files:**
-- Create: `esp32c6-buddy/src/xfer.h` (copy of `claude-desktop-buddy/src/xfer.h`, unchanged)
-- Create: `esp32c6-buddy/src/data.h` (copy of `claude-desktop-buddy/src/data.h`, edited)
+- Create: `esp32c6-buddy/xfer.h` (copy of `claude-desktop-buddy/src/xfer.h`, unchanged)
+- Create: `esp32c6-buddy/data.h` (copy of `claude-desktop-buddy/src/data.h`, edited)
 
 **Interfaces:**
 - Consumes: `ble_bridge.h` (Task 6), `xfer.h`.
@@ -808,17 +834,17 @@ git commit -m "esp32c6-buddy: port BLE bridge (Nordic UART) unchanged"
 
 ```bash
 cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/xfer.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/xfer.h
+   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/xfer.h
 ```
 
 - [ ] **Step 2: Copy `data.h` and remove the RTC time-sync block**
 
 ```bash
 cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/data.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/data.h
+   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/data.h
 ```
 
-Then, in `esp32c6-buddy/src/data.h`, delete this block (it sets `M5.Rtc`,
+Then, in `esp32c6-buddy/data.h`, delete this block (it sets `M5.Rtc`,
 which no longer exists — the RTC clock-face feature is dropped):
 
 ```cpp
@@ -852,14 +878,14 @@ And delete this block from inside `_applyJson()`:
 
 - [ ] **Step 3: Verify the edited file has no leftover M5/RTC references**
 
-Run: `grep -n 'M5\.\|RTC_\|_rtcValid\|dataRtcValid' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/data.h`
+Run: `grep -n 'M5\.\|RTC_\|_rtcValid\|dataRtcValid' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/data.h`
 Expected: no output.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/xfer.h esp32c6-buddy/src/data.h
+git add esp32c6-buddy/xfer.h esp32c6-buddy/data.h
 git commit -m "esp32c6-buddy: port data.h + xfer.h, drop RTC time-sync"
 ```
 
@@ -872,7 +898,7 @@ exercised end-to-end in Task 12's full smoke test.
 ## Task 8: Port stats.h (remove clock/energy/nap fields)
 
 **Files:**
-- Create: `esp32c6-buddy/src/stats.h` (copy of `claude-desktop-buddy/src/stats.h`, edited)
+- Create: `esp32c6-buddy/stats.h` (copy of `claude-desktop-buddy/src/stats.h`, edited)
 
 **Interfaces:**
 - Produces: everything `claude-desktop-buddy/src/stats.h` produces **except** `statsOnNapEnd`, `statsOnWake`, `statsEnergyTier`, and the `Settings.clockRot` field / its settings-menu row — all now dead since IMU-based nap and the RTC clock face are dropped. Consumed by Task 10 (`buddy.cpp`) and Task 12 (`main.cpp`).
@@ -881,7 +907,7 @@ exercised end-to-end in Task 12's full smoke test.
 
 ```bash
 cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/stats.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/stats.h
+   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/stats.h
 ```
 
 - [ ] **Step 2: Remove the `napSeconds` field and nap-ending function**
@@ -1030,14 +1056,14 @@ inline void settingsSave() {
 
 - [ ] **Step 5: Verify no leftover references**
 
-Run: `grep -n 'napSeconds\|statsOnNapEnd\|statsEnergyTier\|statsOnWake\|clockRot\|\.sound\|s_snd\|s_crot' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/stats.h`
+Run: `grep -n 'napSeconds\|statsOnNapEnd\|statsEnergyTier\|statsOnWake\|clockRot\|\.sound\|s_snd\|s_crot' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/stats.h`
 Expected: no output.
 
 - [ ] **Step 6: Commit**
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/stats.h
+git add esp32c6-buddy/stats.h
 git commit -m "esp32c6-buddy: port stats.h, drop clock/energy/nap/sound fields"
 ```
 
@@ -1049,8 +1075,8 @@ denials/level-up/mood still need to work correctly on-device there).
 ## Task 9: Port ASCII species files + buddy_common.h
 
 **Files:**
-- Create: `esp32c6-buddy/src/buddy_common.h` (copy, unchanged)
-- Create: `esp32c6-buddy/src/buddies/*.cpp` (18 files, copied with one mechanical edit each)
+- Create: `esp32c6-buddy/buddy_common.h` (copy, unchanged)
+- Create: `esp32c6-buddy/*.cpp` (18 species files, copied flat — no `buddies/` subfolder, per the Toolchain note: Arduino sketch builds don't recurse into subfolders — with one mechanical edit each)
 
 **Interfaces:**
 - Produces: unchanged — each species file still defines its `Species` table entry with 7 `StateFn`s, matching `buddy.h`'s `Species` struct (Task 10).
@@ -1068,31 +1094,45 @@ edit, not 18 separate hand-edits.
 
 ```bash
 cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/buddy_common.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/buddy_common.h
+   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/buddy_common.h
 ```
 
-- [ ] **Step 2: Copy all 18 species files and strip the unused M5 include**
+- [ ] **Step 2: Copy all 18 species files flat (no `buddies/` subfolder), strip the unused M5 include, and fix the now-flat include paths**
+
+The originals include `"../buddy_common.h"` and `"../buddy.h"` (relative to
+the `buddies/` subfolder they used to live in). Since the destination here
+is flat — `buddy_common.h`/`buddy.h` sit in the *same* directory as these
+species files, not one level up — those includes must drop the `../` or
+every one of the 18 files fails to compile with "file not found".
 
 ```bash
-mkdir -p /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/buddies
 cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/buddies/*.cpp \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/buddies/
-sed -i '' '/#include <M5StickCPlus.h>/d' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/buddies/*.cpp
+   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/
+sed -i '' \
+  -e '/#include <M5StickCPlus.h>/d' \
+  -e 's#include "\.\./buddy_common\.h"#include "buddy_common.h"#' \
+  -e 's#include "\.\./buddy\.h"#include "buddy.h"#' \
+  /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/{capybara,duck,goose,blob,cat,dragon,octopus,owl,penguin,turtle,snail,ghost,axolotl,cactus,robot,rabbit,mushroom,chonk}.cpp
 ```
 
 - [ ] **Step 3: Verify the edit landed on all 18 files and nothing else changed**
 
-Run: `grep -l 'M5StickCPlus' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/buddies/*.cpp`
-Expected: no output (no matches left).
+Run: `grep -l 'M5StickCPlus\|\.\./buddy' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/{capybara,duck,goose,blob,cat,dragon,octopus,owl,penguin,turtle,snail,ghost,axolotl,cactus,robot,rabbit,mushroom,chonk}.cpp`
+Expected: no output (no `M5StickCPlus` include and no `../buddy` relative-include left in any of the 18 files).
 
-Run: `diff -rq /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/buddies /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/src/buddies`
-Expected: 18 lines, each `Files .../buddies/<name>.cpp and .../buddies/<name>.cpp differ` (confirms every file changed — the one deleted line — and none were missed or corrupted).
+Run: `diff -rq /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/buddies /Users/loc9493/proj/esp32-buddy/esp32c6-buddy --exclude='*.h'`
+(Compare by filename rather than directory structure since the destination is flat — or just diff each pair individually if this doesn't line up cleanly.) Expected: 18 differing-file reports, each showing only the one deleted include line, and no files silently unchanged or missed.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 4: Compile-check that nothing else in the sketch broke**
+
+Run: `cd /Users/loc9493/proj/esp32-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Expected: still fails to link (no `setup()`/`loop()` symbols yet, expected until Task 12) but must **not** show errors from any of the 18 species `.cpp` files or `buddy_common.h` — check the compiler output specifically for those file names.
+
+- [ ] **Step 5: Commit**
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/buddy_common.h esp32c6-buddy/src/buddies/
+git add esp32c6-buddy/buddy_common.h esp32c6-buddy/capybara.cpp esp32c6-buddy/duck.cpp esp32c6-buddy/goose.cpp esp32c6-buddy/blob.cpp esp32c6-buddy/cat.cpp esp32c6-buddy/dragon.cpp esp32c6-buddy/octopus.cpp esp32c6-buddy/owl.cpp esp32c6-buddy/penguin.cpp esp32c6-buddy/turtle.cpp esp32c6-buddy/snail.cpp esp32c6-buddy/ghost.cpp esp32c6-buddy/axolotl.cpp esp32c6-buddy/cactus.cpp esp32c6-buddy/robot.cpp esp32c6-buddy/rabbit.cpp esp32c6-buddy/mushroom.cpp esp32c6-buddy/chonk.cpp
 git commit -m "esp32c6-buddy: port buddy_common.h + all 18 ASCII species files"
 ```
 
@@ -1105,23 +1145,22 @@ test (cycling through species).
 ## Task 10: Port buddy.h / buddy.cpp (drop TFT_eSPI retarget)
 
 **Files:**
-- Create: `esp32c6-buddy/src/buddy.h`
-- Create: `esp32c6-buddy/src/buddy.cpp`
+- Create: `esp32c6-buddy/buddy.h`
+- Create: `esp32c6-buddy/buddy.cpp`
 
 **Interfaces:**
 - Consumes: `spr` (Task 3, `display.h`), `stats.h` (Task 8, for `speciesIdxLoad`/`speciesIdxSave`).
 - Produces: `void buddyInit()`, `void buddyTick(uint8_t personaState)`, `void buddyInvalidate()`, `void buddySetSpecies(const char*)`, `void buddySetSpeciesIdx(uint8_t)`, `void buddyNextSpecies()`, `void buddySetPeek(bool)`, `uint8_t buddySpeciesIdx()`, `uint8_t buddySpeciesCount()`, `const char* buddySpeciesName()`. **`buddyRenderTo()` is removed** — it existed only to retarget rendering onto `M5.Lcd` for the landscape clock face, which is dropped.
 
-- [ ] **Step 1: Write `src/buddy.h`**
+- [ ] **Step 1: Write `buddy.h`**
 
 ```cpp
 #pragma once
 #include <stdint.h>
 
 // Multi-species ASCII buddy renderer. Each species lives in its own
-// src/buddies/<name>.cpp file and exposes 7 state functions matching
-// the PersonaState enum order: sleep, idle, busy, attention, celebrate,
-// dizzy, heart.
+// <name>.cpp file and exposes 7 state functions matching the PersonaState
+// enum order: sleep, idle, busy, attention, celebrate, dizzy, heart.
 void buddyInit();
 void buddyTick(uint8_t personaState);
 void buddyInvalidate();
@@ -1144,7 +1183,7 @@ struct Species {
 };
 ```
 
-- [ ] **Step 2: Write `src/buddy.cpp`**
+- [ ] **Step 2: Write `buddy.cpp`**
 
 ```cpp
 #include "buddy.h"
@@ -1323,7 +1362,7 @@ void buddyTick(uint8_t personaState) {
 
 - [ ] **Step 3: Verify it compiles standalone against the rest of the project so far**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && pio run -e esp32c6-devkit`
+Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 (This will fail to *link* until Task 12 provides `main.cpp`'s `setup()`/
 `loop()`, but should not error on `buddy.cpp`/`buddy_common.h`/species
 files themselves — check the build log for errors specifically in those
@@ -1335,7 +1374,7 @@ any file under `buddies/`.
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/buddy.h esp32c6-buddy/src/buddy.cpp
+git add esp32c6-buddy/buddy.h esp32c6-buddy/buddy.cpp
 git commit -m "esp32c6-buddy: port buddy.h/buddy.cpp, drop TFT_eSPI retarget"
 ```
 
@@ -1344,14 +1383,14 @@ git commit -m "esp32c6-buddy: port buddy.h/buddy.cpp, drop TFT_eSPI retarget"
 ## Task 11: Port character.h / character.cpp (GIF character packs)
 
 **Files:**
-- Create: `esp32c6-buddy/src/character.h`
-- Create: `esp32c6-buddy/src/character.cpp`
+- Create: `esp32c6-buddy/character.h`
+- Create: `esp32c6-buddy/character.cpp`
 
 **Interfaces:**
 - Consumes: `spr` (Task 3), `AnimatedGIF` library, `LittleFS`, `ArduinoJson`.
 - Produces: `bool characterInit(const char* name)`, `bool characterLoaded()`, `void characterSetState(uint8_t)`, `void characterTick()`, `void characterInvalidate()`, `void characterClose()`, `void characterSetPeek(bool)`, `const Palette& characterPalette()`, `struct Palette { uint16_t body, bg, text, textDim, ink; }`. **`characterRenderTo()` is removed** — same reason as `buddyRenderTo()` (Task 10): it only existed for the dropped landscape clock face.
 
-- [ ] **Step 1: Write `src/character.h`**
+- [ ] **Step 1: Write `character.h`**
 
 ```cpp
 #pragma once
@@ -1383,7 +1422,7 @@ void characterSetPeek(bool peek);
 const Palette& characterPalette();
 ```
 
-- [ ] **Step 2: Write `src/character.cpp`**
+- [ ] **Step 2: Write `character.cpp`**
 
 ```cpp
 #include "character.h"
@@ -1747,7 +1786,7 @@ void characterTick() {
 
 - [ ] **Step 3: Verify it compiles standalone so far**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && pio run -e esp32c6-devkit`
+Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: no compiler errors mentioning `character.cpp` (link errors about
 missing `setup()`/`loop()` symbols are expected until Task 12).
 
@@ -1755,7 +1794,7 @@ missing `setup()`/`loop()` symbols are expected until Task 12).
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/character.h esp32c6-buddy/src/character.cpp
+git add esp32c6-buddy/character.h esp32c6-buddy/character.cpp
 git commit -m "esp32c6-buddy: port character.h/character.cpp, drop TFT_eSPI retarget"
 ```
 
@@ -1764,7 +1803,7 @@ git commit -m "esp32c6-buddy: port character.h/character.cpp, drop TFT_eSPI reta
 ## Task 12: Rewrite main.cpp and full smoke test
 
 **Files:**
-- Create/Modify: `esp32c6-buddy/src/main.cpp` (full rewrite, replacing every bring-up placeholder from Tasks 1–5)
+- Create/Modify: `esp32c6-buddy/esp32c6-buddy.ino` (full rewrite, replacing every bring-up placeholder from Tasks 1–5)
 
 **Interfaces:**
 - Consumes: everything produced by Tasks 2–11 (`ST7789`/`display.h`, `encoder.h`, `attention_led.h`, `ble_bridge.h`, `data.h`, `stats.h`, `buddy.h`, `character.h`).
@@ -1777,7 +1816,7 @@ button semantics are re-mapped onto the rotary encoder (rotate = "B" event,
 click = "A" event, hold-click 600ms = menu); the attention LED pulse now
 drives the NeoPixel.
 
-- [ ] **Step 1: Write the complete `src/main.cpp`**
+- [ ] **Step 1: Write the complete `esp32c6-buddy.ino`**
 
 ```cpp
 #include <Arduino.h>
@@ -2674,14 +2713,14 @@ void loop() {
 
 - [ ] **Step 2: Build**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && pio run -e esp32c6-devkit`
+Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: build succeeds with no errors. Fix any compile errors by
 cross-checking the exact function/type names against Tasks 2–11's
 "Produces" lists before guessing at signatures.
 
 - [ ] **Step 3: Flash and run the full smoke test**
 
-Run: `pio run -e esp32c6-devkit -t upload && pio device monitor`
+Run: `arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 
 Manually verify, per the spec's testing plan:
 1. Boot shows the "Hello! / a buddy appears" (or owner/pet name) welcome screen, centered on the panel, then the home screen.
@@ -2696,7 +2735,7 @@ Manually verify, per the spec's testing plan:
 
 ```bash
 cd /Users/loc9493/proj/esp32-buddy
-git add esp32c6-buddy/src/main.cpp
+git add esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: full main.cpp port — encoder input, NeoPixel attention, no clock/IMU/AXP/beep"
 ```
 
