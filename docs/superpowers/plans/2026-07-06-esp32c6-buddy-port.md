@@ -58,7 +58,7 @@ arduino-cli lib install "Adafruit GFX Library" "Adafruit NeoPixel" "AnimatedGIF"
 
 Every task's build-verification step is:
 `arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy` (run from
-`/Users/loc9493/proj/esp32-buddy`). Uploading/flashing and on-device
+the repo root). Uploading/flashing and on-device
 observation require a physically attached board — subagents in this
 session do not have one attached; skip `arduino-cli upload -p <PORT>
 --fqbn esp32:esp32:esp32c6 esp32c6-buddy` and any monitor step, note it as
@@ -96,7 +96,7 @@ here for reference; do not re-dispatch it. State as committed:
 - [x] **Step 1: Create the sketch directory**
 
 ```bash
-mkdir -p /Users/loc9493/proj/esp32-buddy/esp32c6-buddy
+mkdir -p ./esp32c6-buddy
 ```
 
 - [x] **Step 2: Write `board_config.h`**
@@ -152,13 +152,13 @@ void loop() {
 
 - [x] **Step 4: Compile to confirm the toolchain works**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Run: `cd . && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: compile succeeds (no attached board in this session — upload/monitor is a manual step for whoever has the physical board).
 
 - [x] **Step 5: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/board_config.h esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: project scaffold and board config (arduino-cli)"
 ```
@@ -418,7 +418,7 @@ void loop() {
 
 - [ ] **Step 4: Flash and visually verify**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Run: `cd ./esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: the panel cycles red → green → blue → white, filling the whole
 screen each time, no torn/offset rows. **If red and blue appear swapped**,
 the panel is RGB-ordered, not BGR — edit `setMemAccessMode()` in
@@ -427,7 +427,7 @@ the panel is RGB-ordered, not BGR — edit `setMemAccessMode()` in
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/st7789.h esp32c6-buddy/st7789.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: port ST7789 SPI driver from st7789py.py"
 ```
@@ -519,7 +519,7 @@ Expected: a white border rect, green circle, red triangle, and the text
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/display.h esp32c6-buddy/display.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: GFXcanvas16 framebuffer centered on physical panel"
 ```
@@ -667,7 +667,7 @@ repeatedly while held.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/encoder.h esp32c6-buddy/encoder.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: rotary encoder input driver"
 ```
@@ -742,7 +742,7 @@ Expected: the NeoPixel blinks solid red on/off roughly every 400ms.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/attention_led.h esp32c6-buddy/attention_led.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: NeoPixel attention indicator"
 ```
@@ -764,10 +764,10 @@ git commit -m "esp32c6-buddy: NeoPixel attention indicator"
 - [ ] **Step 1: Copy the files verbatim**
 
 ```bash
-cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/ble_bridge.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/ble_bridge.h
-cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/ble_bridge.cpp \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/ble_bridge.cpp
+cp ./claude-desktop-buddy/src/ble_bridge.h \
+   ./esp32c6-buddy/ble_bridge.h
+cp ./claude-desktop-buddy/src/ble_bridge.cpp \
+   ./esp32c6-buddy/ble_bridge.cpp
 ```
 
 - [ ] **Step 2: Bring-up test in `esp32c6-buddy.ino`**
@@ -813,7 +813,7 @@ back on the TX characteristic/notify.
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/ble_bridge.h esp32c6-buddy/ble_bridge.cpp esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: port BLE bridge (Nordic UART) unchanged"
 ```
@@ -833,15 +833,15 @@ git commit -m "esp32c6-buddy: port BLE bridge (Nordic UART) unchanged"
 - [ ] **Step 1: Copy `xfer.h` verbatim**
 
 ```bash
-cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/xfer.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/xfer.h
+cp ./claude-desktop-buddy/src/xfer.h \
+   ./esp32c6-buddy/xfer.h
 ```
 
 - [ ] **Step 2: Copy `data.h` and remove the RTC time-sync block**
 
 ```bash
-cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/data.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/data.h
+cp ./claude-desktop-buddy/src/data.h \
+   ./esp32c6-buddy/data.h
 ```
 
 Then, in `esp32c6-buddy/data.h`, delete this block (it sets `M5.Rtc`,
@@ -878,13 +878,13 @@ And delete this block from inside `_applyJson()`:
 
 - [ ] **Step 3: Verify the edited file has no leftover M5/RTC references**
 
-Run: `grep -n 'M5\.\|RTC_\|_rtcValid\|dataRtcValid' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/data.h`
+Run: `grep -n 'M5\.\|RTC_\|_rtcValid\|dataRtcValid' ./esp32c6-buddy/data.h`
 Expected: no output.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/xfer.h esp32c6-buddy/data.h
 git commit -m "esp32c6-buddy: port data.h + xfer.h, drop RTC time-sync"
 ```
@@ -906,8 +906,8 @@ exercised end-to-end in Task 12's full smoke test.
 - [ ] **Step 1: Copy `stats.h`**
 
 ```bash
-cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/stats.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/stats.h
+cp ./claude-desktop-buddy/src/stats.h \
+   ./esp32c6-buddy/stats.h
 ```
 
 - [ ] **Step 2: Remove the `napSeconds` field and nap-ending function**
@@ -1056,13 +1056,13 @@ inline void settingsSave() {
 
 - [ ] **Step 5: Verify no leftover references**
 
-Run: `grep -n 'napSeconds\|statsOnNapEnd\|statsEnergyTier\|statsOnWake\|clockRot\|\.sound\|s_snd\|s_crot' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/stats.h`
+Run: `grep -n 'napSeconds\|statsOnNapEnd\|statsEnergyTier\|statsOnWake\|clockRot\|\.sound\|s_snd\|s_crot' ./esp32c6-buddy/stats.h`
 Expected: no output.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/stats.h
 git commit -m "esp32c6-buddy: port stats.h, drop clock/energy/nap/sound fields"
 ```
@@ -1093,8 +1093,8 @@ edit, not 18 separate hand-edits.
 - [ ] **Step 1: Copy `buddy_common.h` unchanged**
 
 ```bash
-cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/buddy_common.h \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/buddy_common.h
+cp ./claude-desktop-buddy/src/buddy_common.h \
+   ./esp32c6-buddy/buddy_common.h
 ```
 
 - [ ] **Step 2: Copy all 18 species files flat (no `buddies/` subfolder), strip the unused M5 include, and fix the now-flat include paths**
@@ -1106,32 +1106,32 @@ species files, not one level up — those includes must drop the `../` or
 every one of the 18 files fails to compile with "file not found".
 
 ```bash
-cp /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/buddies/*.cpp \
-   /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/
+cp ./claude-desktop-buddy/src/buddies/*.cpp \
+   ./esp32c6-buddy/
 sed -i '' \
   -e '/#include <M5StickCPlus.h>/d' \
   -e 's#include "\.\./buddy_common\.h"#include "buddy_common.h"#' \
   -e 's#include "\.\./buddy\.h"#include "buddy.h"#' \
-  /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/{capybara,duck,goose,blob,cat,dragon,octopus,owl,penguin,turtle,snail,ghost,axolotl,cactus,robot,rabbit,mushroom,chonk}.cpp
+  ./esp32c6-buddy/{capybara,duck,goose,blob,cat,dragon,octopus,owl,penguin,turtle,snail,ghost,axolotl,cactus,robot,rabbit,mushroom,chonk}.cpp
 ```
 
 - [ ] **Step 3: Verify the edit landed on all 18 files and nothing else changed**
 
-Run: `grep -l 'M5StickCPlus\|\.\./buddy' /Users/loc9493/proj/esp32-buddy/esp32c6-buddy/{capybara,duck,goose,blob,cat,dragon,octopus,owl,penguin,turtle,snail,ghost,axolotl,cactus,robot,rabbit,mushroom,chonk}.cpp`
+Run: `grep -l 'M5StickCPlus\|\.\./buddy' ./esp32c6-buddy/{capybara,duck,goose,blob,cat,dragon,octopus,owl,penguin,turtle,snail,ghost,axolotl,cactus,robot,rabbit,mushroom,chonk}.cpp`
 Expected: no output (no `M5StickCPlus` include and no `../buddy` relative-include left in any of the 18 files).
 
-Run: `diff -rq /Users/loc9493/proj/esp32-buddy/claude-desktop-buddy/src/buddies /Users/loc9493/proj/esp32-buddy/esp32c6-buddy --exclude='*.h'`
+Run: `diff -rq ./claude-desktop-buddy/src/buddies ./esp32c6-buddy --exclude='*.h'`
 (Compare by filename rather than directory structure since the destination is flat — or just diff each pair individually if this doesn't line up cleanly.) Expected: 18 differing-file reports, each showing only the one deleted include line, and no files silently unchanged or missed.
 
 - [ ] **Step 4: Compile-check that nothing else in the sketch broke**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Run: `cd . && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: still fails to link (no `setup()`/`loop()` symbols yet, expected until Task 12) but must **not** show errors from any of the 18 species `.cpp` files or `buddy_common.h` — check the compiler output specifically for those file names.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/buddy_common.h esp32c6-buddy/capybara.cpp esp32c6-buddy/duck.cpp esp32c6-buddy/goose.cpp esp32c6-buddy/blob.cpp esp32c6-buddy/cat.cpp esp32c6-buddy/dragon.cpp esp32c6-buddy/octopus.cpp esp32c6-buddy/owl.cpp esp32c6-buddy/penguin.cpp esp32c6-buddy/turtle.cpp esp32c6-buddy/snail.cpp esp32c6-buddy/ghost.cpp esp32c6-buddy/axolotl.cpp esp32c6-buddy/cactus.cpp esp32c6-buddy/robot.cpp esp32c6-buddy/rabbit.cpp esp32c6-buddy/mushroom.cpp esp32c6-buddy/chonk.cpp
 git commit -m "esp32c6-buddy: port buddy_common.h + all 18 ASCII species files"
 ```
@@ -1362,7 +1362,7 @@ void buddyTick(uint8_t personaState) {
 
 - [ ] **Step 3: Verify it compiles standalone against the rest of the project so far**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Run: `cd ./esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 (This will fail to *link* until Task 12 provides `main.cpp`'s `setup()`/
 `loop()`, but should not error on `buddy.cpp`/`buddy_common.h`/species
 files themselves — check the build log for errors specifically in those
@@ -1373,7 +1373,7 @@ any file under `buddies/`.
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/buddy.h esp32c6-buddy/buddy.cpp
 git commit -m "esp32c6-buddy: port buddy.h/buddy.cpp, drop TFT_eSPI retarget"
 ```
@@ -1786,14 +1786,14 @@ void characterTick() {
 
 - [ ] **Step 3: Verify it compiles standalone so far**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Run: `cd ./esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: no compiler errors mentioning `character.cpp` (link errors about
 missing `setup()`/`loop()` symbols are expected until Task 12).
 
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/character.h esp32c6-buddy/character.cpp
 git commit -m "esp32c6-buddy: port character.h/character.cpp, drop TFT_eSPI retarget"
 ```
@@ -2713,7 +2713,7 @@ void loop() {
 
 - [ ] **Step 2: Build**
 
-Run: `cd /Users/loc9493/proj/esp32-buddy/esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
+Run: `cd ./esp32c6-buddy && arduino-cli compile --fqbn esp32:esp32:esp32c6 esp32c6-buddy`
 Expected: build succeeds with no errors. Fix any compile errors by
 cross-checking the exact function/type names against Tasks 2–11's
 "Produces" lists before guessing at signatures.
@@ -2734,7 +2734,7 @@ Manually verify, per the spec's testing plan:
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/loc9493/proj/esp32-buddy
+cd .
 git add esp32c6-buddy/esp32c6-buddy.ino
 git commit -m "esp32c6-buddy: full main.cpp port — encoder input, NeoPixel attention, no clock/IMU/AXP/beep"
 ```
