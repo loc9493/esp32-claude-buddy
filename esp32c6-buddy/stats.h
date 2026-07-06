@@ -7,7 +7,7 @@
 
 // Persistent stats backed by NVS. Load once at boot; save sparingly
 // (NVS sectors have ~100K write cycles). We save on significant events
-// only — approval, denial, nap end — never on a timer.
+// only — approval, denial — never on a timer.
 
 static const uint32_t TOKENS_PER_LEVEL = 50000;
 
