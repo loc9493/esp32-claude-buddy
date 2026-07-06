@@ -739,6 +739,19 @@ void loop() {
   t++;
   uint32_t now = millis();
 
+  // A BLE connection or pairing request should wake the screen: the user
+  // is looking at their phone/desktop's pairing UI, not the encoder, so
+  // there's no other way for them to see the passkey box if the screen
+  // already went idle-black (SCREEN_OFF_MS) before they got around to
+  // connecting.
+  static bool wasBleConnected = false;
+  static bool hadPasskey = false;
+  bool nowBleConnected = bleConnected();
+  bool nowHasPasskey = blePasskey() != 0;
+  if ((nowBleConnected && !wasBleConnected) || (nowHasPasskey && !hadPasskey)) wake();
+  wasBleConnected = nowBleConnected;
+  hadPasskey = nowHasPasskey;
+
   dataPoll(&tama);
   if (statsPollLevelUp()) triggerOneShot(P_CELEBRATE, 3000);
   baseState = derive(tama);
