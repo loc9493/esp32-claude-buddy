@@ -53,6 +53,10 @@ static void rxPush(const uint8_t* p, size_t n) {
 
 class RxCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* c) override {
+    // getValue() returns Arduino String (not std::string, unlike the
+    // M5Stick/Bluedroid original) in this arduino-esp32 version under
+    // either BLE stack — this line is unguarded deliberately, not an
+    // oversight in the Bluedroid/NimBLE split above.
     String v = c->getValue();
     if (v.length()) rxPush((const uint8_t*)v.c_str(), v.length());
   }
