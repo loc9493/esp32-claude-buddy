@@ -86,6 +86,10 @@ static void nextPet() {
 }
 uint32_t wakeTransitionUntil = 0;
 const uint32_t SCREEN_OFF_MS = 30000;
+// No encoder wired yet on this board — nothing can wake the screen once it
+// auto-blanks, so disable idle screen-off entirely until the encoder is
+// attached. Flip back to true once it's wired.
+const bool SCREEN_IDLE_OFF_ENABLED = false;
 
 uint32_t promptArrivedMs = 0;
 
@@ -901,7 +905,7 @@ void loop() {
     displayPush();
   }
 
-  if (!screenOff && !inPrompt && millis() - lastInteractMs > SCREEN_OFF_MS) {
+  if (SCREEN_IDLE_OFF_ENABLED && !screenOff && !inPrompt && millis() - lastInteractMs > SCREEN_OFF_MS) {
     screenOff = true;
     spr.fillScreen(0x0000);
     displayPush();
