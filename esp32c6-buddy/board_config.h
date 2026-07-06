@@ -12,13 +12,15 @@
 #define LCD_WIDTH   240
 #define LCD_HEIGHT  320
 
-// Logical UI canvas — unchanged from claude-desktop-buddy's 135x240 sprite.
-// Centered onto the physical panel at blit time; no drawing-coordinate
-// math anywhere else needs to know about the larger physical panel.
-#define UI_WIDTH    135
-#define UI_HEIGHT   240
-#define UI_X_OFFSET ((LCD_WIDTH  - UI_WIDTH)  / 2)
-#define UI_Y_OFFSET ((LCD_HEIGHT - UI_HEIGHT) / 2)
+// Logical UI canvas — fills the full physical panel (bring-up on real
+// hardware showed the original 135x240 (claude-desktop-buddy's M5StickC
+// sprite size) only used the center of this board's much bigger 240x320
+// glass, leaving a large unused black border). No offset needed now that
+// the canvas equals the panel size.
+#define UI_WIDTH    LCD_WIDTH
+#define UI_HEIGHT   LCD_HEIGHT
+#define UI_X_OFFSET 0
+#define UI_Y_OFFSET 0
 
 // Rotary encoder — config.py.
 #define PIN_ENC_CLK  1

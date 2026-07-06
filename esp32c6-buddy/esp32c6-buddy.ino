@@ -2,6 +2,7 @@
 #include <LittleFS.h>
 #include <stdarg.h>
 #include "esp_mac.h"
+#include "board_config.h"
 #include "display.h"
 #include "encoder.h"
 #include "attention_led.h"
@@ -12,7 +13,7 @@
 #include "stats.h"
 #include "species_prefs.h"
 
-const int W = 135, H = 240;  // logical UI canvas — must match board_config.h UI_WIDTH/UI_HEIGHT
+const int W = UI_WIDTH, H = UI_HEIGHT;  // logical UI canvas — fills the physical panel
 
 // Colors used across multiple UI surfaces
 const uint16_t HOT   = 0xFA20;   // red-orange: warnings, impatience, deny
@@ -209,11 +210,11 @@ static void drawMenuHints(const Palette& p, int mx, int mw, int hy,
   spr.setTextColor(p.textDim, PANEL);
   int x = mx + 8;
   spr.setCursor(x, hy); spr.print(downLbl);
-  x += strlen(downLbl) * 6 + 4;
+  x += strlen(downLbl) * 12 + 4;  // 12px glyph width at size-2 (was size-1's 6px)
   spr.fillTriangle(x, hy + 1, x + 6, hy + 1, x + 3, hy + 6, p.textDim);
   x = mx + mw / 2 + 4;
   spr.setCursor(x, hy); spr.print(rightLbl);
-  x += strlen(rightLbl) * 6 + 4;
+  x += strlen(rightLbl) * 12 + 4;
   spr.fillTriangle(x, hy, x, hy + 6, x + 5, hy + 3, p.textDim);
 }
 
@@ -223,7 +224,7 @@ static void drawSettings() {
   int mx = (W - mw) / 2, my = (H - mh) / 2;
   spr.fillRoundRect(mx, my, mw, mh, 4, PANEL);
   spr.drawRoundRect(mx, my, mw, mh, 4, p.textDim);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   Settings& s = settings();
   bool vals[] = { s.bt, s.wifi, s.led, s.hud };
   for (int i = 0; i < SETTINGS_N; i++) {
@@ -252,7 +253,7 @@ static void drawReset() {
   int mx = (W - mw) / 2, my = (H - mh) / 2;
   spr.fillRoundRect(mx, my, mw, mh, 4, PANEL);
   spr.drawRoundRect(mx, my, mw, mh, 4, HOT);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   for (int i = 0; i < RESET_N; i++) {
     bool sel = (i == resetSel);
     spr.setTextColor(sel ? p.text : p.textDim, PANEL);
@@ -288,7 +289,7 @@ void drawMenu() {
   int mx = (W - mw) / 2, my = (H - mh) / 2;
   spr.fillRoundRect(mx, my, mw, mh, 4, PANEL);
   spr.drawRoundRect(mx, my, mw, mh, 4, p.textDim);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   for (int i = 0; i < MENU_N; i++) {
     bool sel = (i == menuSel);
     spr.setTextColor(sel ? p.text : p.textDim, PANEL);
@@ -329,14 +330,14 @@ static void _infoHeader(const Palette& p, int& y, const char* section, uint8_t p
 void drawPasskey() {
   const Palette& p = characterPalette();
   spr.fillScreen(p.bg);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   spr.setTextColor(p.textDim, p.bg);
   spr.setCursor(8, 56);  spr.print("BLUETOOTH PAIRING");
   spr.setCursor(8, 184); spr.print("enter on desktop:");
-  spr.setTextSize(3);
+  spr.setTextSize(4);
   spr.setTextColor(p.text, p.bg);
   char b[8]; snprintf(b, sizeof(b), "%06lu", (unsigned long)blePasskey());
-  spr.setCursor((W - 18 * 6) / 2, 110);
+  spr.setCursor((W - 24 * 6) / 2, 110);  // 24px glyph width at size-4, 6 digits
   spr.print(b);
 }
 
@@ -344,7 +345,7 @@ void drawInfo() {
   const Palette& p = characterPalette();
   const int TOP = 70;
   spr.fillRect(0, TOP, W, H - TOP, p.bg);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   int y = TOP + 2;
   auto ln = [&](const char* fmt, ...) {
     char b[32]; va_list a; va_start(a, fmt); vsnprintf(b, sizeof(b), fmt, a); va_end(a);
@@ -414,10 +415,10 @@ void drawInfo() {
     bool linked = settings().bt && dataBtActive();
 
     spr.setTextColor(linked ? GREEN : (settings().bt ? HOT : p.textDim), p.bg);
-    spr.setTextSize(2);
+    spr.setTextSize(3);
     spr.setCursor(4, y);
     spr.print(linked ? "linked" : (settings().bt ? "discover" : "off"));
-    spr.setTextSize(1);
+    spr.setTextSize(2);
     y += 20;
 
     spr.setTextColor(p.textDim, p.bg);
@@ -500,43 +501,50 @@ static uint8_t wrapInto(const char* in, char out[][24], uint8_t maxRows, uint8_t
 
 static void drawApproval() {
   const Palette& p = characterPalette();
-  const int AREA = 78;
+  const int AREA = 160;  // grown to fit size-2/3 text without overlap (was 78 @ size-1/2)
   spr.fillRect(0, H - AREA, W, AREA, p.bg);
   spr.drawFastHLine(0, H - AREA, W, p.textDim);
 
-  spr.setTextSize(1);
+  spr.setTextSize(2);  // 16px line height
   spr.setTextColor(p.textDim, p.bg);
-  spr.setCursor(4, H - AREA + 4);
+  int y = H - AREA + 6;
+  spr.setCursor(4, y);
   uint32_t waited = (millis() - promptArrivedMs) / 1000;
   if (waited >= 10) spr.setTextColor(HOT, p.bg);
   spr.printf("approve? %lus", (unsigned long)waited);
+  y += 16 + 6;
 
   int toolLen = strlen(tama.promptTool);
+  bool toolBig = toolLen <= 10;
   spr.setTextColor(p.text, p.bg);
-  spr.setTextSize(toolLen <= 10 ? 2 : 1);
-  spr.setCursor(4, H - AREA + (toolLen <= 10 ? 14 : 18));
+  spr.setTextSize(toolBig ? 3 : 2);
+  spr.setCursor(4, y);
   spr.print(tama.promptTool);
-  spr.setTextSize(1);
+  y += (toolBig ? 24 : 16) + 8;
+  spr.setTextSize(2);
 
   spr.setTextColor(p.textDim, p.bg);
   int hlen = strlen(tama.promptHint);
-  spr.setCursor(4, H - AREA + 34);
+  spr.setCursor(4, y);
   spr.printf("%.21s", tama.promptHint);
+  y += 16 + 2;
   if (hlen > 21) {
-    spr.setCursor(4, H - AREA + 42);
+    spr.setCursor(4, y);
     spr.printf("%.21s", tama.promptHint + 21);
   }
 
   if (responseSent) {
     spr.setTextColor(p.textDim, p.bg);
-    spr.setCursor(4, H - 12);
+    spr.setCursor(4, H - 20);
     spr.print("sent...");
   } else {
+    // Stacked, not side-by-side: at size-2 "click: approve" + "turn: deny"
+    // together are wider than the panel (240px), so each gets its own row.
     spr.setTextColor(GREEN, p.bg);
-    spr.setCursor(4, H - 12);
+    spr.setCursor(4, H - 36);
     spr.print("click: approve");
     spr.setTextColor(HOT, p.bg);
-    spr.setCursor(W - 60, H - 12);
+    spr.setCursor(4, H - 18);
     spr.print("turn: deny");
   }
 }
@@ -557,7 +565,7 @@ static void tinyHeart(int x, int y, bool filled, uint16_t col) {
 static void drawPetStats(const Palette& p) {
   const int TOP = 70;
   spr.fillRect(0, TOP, W, H - TOP, p.bg);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   int y = TOP + 16;
 
   spr.setTextColor(p.textDim, p.bg);
@@ -599,7 +607,7 @@ static void drawPetStats(const Palette& p) {
 static void drawPetHowTo(const Palette& p) {
   const int TOP = 70;
   spr.fillRect(0, TOP, W, H - TOP, p.bg);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   int y = TOP + 2;
   auto ln = [&](uint16_t c, const char* s) {
     spr.setTextColor(c, p.bg); spr.setCursor(6, y); spr.print(s); y += 9;
@@ -630,7 +638,7 @@ void drawPet() {
   if (petPage == 0) drawPetStats(p);
   else drawPetHowTo(p);
 
-  spr.setTextSize(1);
+  spr.setTextSize(2);
   spr.setTextColor(p.text, p.bg);
   spr.setCursor(4, y + 2);
   if (ownerName()[0]) {
@@ -649,7 +657,7 @@ void drawHUD() {
   const int SHOW = 3, LH = 8, WIDTH = 21;
   const int AREA = SHOW * LH + 4;
   spr.fillRect(0, H - AREA, W, AREA, p.bg);
-  spr.setTextSize(1);
+  spr.setTextSize(2);
 
   if (tama.lineGen != lastLineGen) { msgScroll = 0; lastLineGen = tama.lineGen; wake(); }
 
@@ -709,7 +717,7 @@ void setup() {
   {
     const Palette& p = characterPalette();
     spr.fillScreen(p.bg);
-    spr.setTextSize(2);
+    spr.setTextSize(3);
     int16_t bx, by; uint16_t tw, th;
     if (ownerName()[0]) {
       char line[40];
@@ -724,12 +732,12 @@ void setup() {
       spr.setTextColor(p.body, p.bg);
       spr.getTextBounds("Hello!", 0, 0, &bx, &by, &tw, &th);
       spr.setCursor((W - tw) / 2, H/2 - 12); spr.print("Hello!");
-      spr.setTextSize(1);
+      spr.setTextSize(2);
       spr.setTextColor(p.textDim, p.bg);
       spr.getTextBounds("a buddy appears", 0, 0, &bx, &by, &tw, &th);
       spr.setCursor((W - tw) / 2, H/2 + 12); spr.print("a buddy appears");
     }
-    spr.setTextSize(1);
+    spr.setTextSize(2);
     displayPush();
     delay(1800);
   }
@@ -876,7 +884,7 @@ void loop() {
       const Palette& p = characterPalette();
       spr.fillScreen(p.bg);
       spr.setTextColor(p.textDim, p.bg);
-      spr.setTextSize(1);
+      spr.setTextSize(2);
       if (xferActive()) {
         uint32_t done = xferProgress(), total = xferTotal();
         spr.setCursor(8, 90);

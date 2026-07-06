@@ -314,9 +314,9 @@ void characterTick() {
 
     const char* line = ts.frames[textFrame];
     int len = strlen(line);
-    int tw = len * 12;   // size-2 glyph width
+    int tw = len * 18;   // size-3 glyph width
     spr.setTextColor(pal.body, pal.bg);
-    spr.setTextSize(2);
+    spr.setTextSize(3);
     spr.setCursor((spr.width() - tw) / 2, cy - 8);
     spr.print(line);
 

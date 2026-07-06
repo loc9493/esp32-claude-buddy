@@ -1,14 +1,15 @@
 #include "buddy.h"
 #include "buddy_common.h"
 #include "display.h"
+#include "board_config.h"
 #include <string.h>
 
 // Mirrors PersonaState in main.cpp
 enum { B_SLEEP, B_IDLE, B_BUSY, B_ATTENTION, B_CELEBRATE, B_DIZZY, B_HEART };
 
 // ──────────────── shared geometry ────────────────
-const int BUDDY_X_CENTER = 67;
-const int BUDDY_CANVAS_W = 135;  // must match board_config.h UI_WIDTH
+const int BUDDY_CANVAS_W = UI_WIDTH;
+const int BUDDY_X_CENTER = UI_WIDTH / 2;
 const int BUDDY_Y_BASE   = 30;
 const int BUDDY_Y_OVERLAY = 6;
 const int BUDDY_CHAR_W   = 6;
